@@ -1,34 +1,55 @@
-use crossterm::event::{read, Event::Key, KeyCode::Char};
-use crossterm::terminal::{disable_raw_mode, enable_raw_mode};
+use crossterm::event::{read, Event, Event::Key, KeyCode::Char, KeyEvent, KeyModifiers};
+
+mod terminal;
+use terminal::Terminal;
 
 pub struct Editor {
-
+    should_quit: bool,
 }
 
 impl Editor {
     pub fn default() -> Self {
-        Editor{}
+        Editor{ should_quit : false }
     }
 
-    pub fn run(&self) {
-        enable_raw_mode().unwrap();
+    pub fn run(&mut self) {
+        Terminal::intialize().unwrap();
+        let result = self.repl();
+        Terminal::terminate().unwrap();
+        result.unwrap();
+    }
+
+
+
+    fn repl(&mut self) -> Result<(), std::io::Error> {
         loop {
-            match read() {
-                Ok(Key(event)) => {
-                    print!("{:?}\r", event);
-                    match event.code {
-                        Char(c) => {
-                            if c == 'q' {
-                                break;
-                            }
-                        },
-                        _=>(),
-                    }
-                },
-                Err(err) => println!("Error: {}", err),
-                _=>()
+            let event = read()?;
+            self.evaluvate_event(&event);
+            self.refresh_screen();
+            if self.should_quit  { break; }
+        }
+        Ok(())
+    }
+
+    fn evaluvate_event(&mut self, event: &Event) {
+        if let Key(KeyEvent {
+            code, modifiers, ..
+        }) = event {
+
+            match code {
+                Char('q') if *modifiers == KeyModifiers::CONTROL => {
+                    self.should_quit = true;
+                }
+                _=>(),
             }
         }
-        disable_raw_mode().unwrap();
+    }
+
+    fn refresh_screen (&self) -> Result<(), std::io::Error> {
+        if self.should_quit {
+            Terminal::clear_screen()?;
+            print!("Goodbye!\r\n");
         }
+        Ok(())
+    }
 }
