@@ -1,35 +1,81 @@
-use crossterm::execute;
+use crossterm::queue;
+use crossterm::style::Print;
 use crossterm::terminal::{disable_raw_mode, enable_raw_mode, Clear, ClearType, size};
-use crossterm::cursor::{MoveTo};
-use std::io::stdout;
+use crossterm::cursor::{MoveTo, Hide, Show};
+use std::io::{Error, Stdout, Write, stdout};
 
-pub struct Terminal {}
+// Position structure to store the position of the cursor.
+#[derive(Copy, Clone)]
+pub struct  Position {
+    pub x: u16,
+    pub y: u16
+}
+
+pub struct Terminal;
 
 impl Terminal {
     pub fn intialize() -> Result<(), std::io::Error>  {
         enable_raw_mode()?;
-        Self::clear_screen()
+        let mut stdout = stdout();
+        Self::move_cursor(&mut stdout, Position { x: 0, y: 0 })?;
+        Self::clear_screen(&mut stdout)?;
+        stdout.flush()?;
+        Ok(())
     }
 
     pub fn terminate() -> Result<(), std::io::Error> {
         let size = size()?;
-        execute!(stdout(), MoveTo(0, size.1));
+        let mut stdout = stdout();
+        Self::move_cursor(&mut stdout, Position { x: 0, y: size.1 })?;
+        Terminal::disp(&mut stdout, "Goodbye!\r\n")?;
+        stdout.flush()?;
         disable_raw_mode()
     }
 
-    pub fn clear_screen() -> Result<(), std::io::Error> {
-        let mut stdout = stdout();
-        execute!(stdout, Clear(ClearType::All))?;
-        Self::draw_rows();
+    pub fn clear_screen(stdout: &mut Stdout) -> Result<(), std::io::Error> {
+        queue!(stdout, Clear(ClearType::All))?;
         Ok(())
     }
-    pub fn draw_rows() {
-        let mut stdout = stdout();
-        let size = size().unwrap();
+
+    // pub fn clear_current_line(stdout: &mut Stdout) -> Result<(), std::io::Error> {
+    //     queue!(stdout, Clear(ClearType::CurrentLine))?;
+    //     Ok(())
+    // }
+
+    pub fn draw_rows(stdout: &mut Stdout) -> Result<(), std::io::Error> {
+        let size = Self::size().unwrap();
         for i in 0..size.1 {
-            execute!(stdout, MoveTo(0,i));
-            print!("~");
+            Self::move_cursor(stdout, Position { x: 0, y: i })?;
+            Self::disp(stdout,"~")?;
         }
-        execute!(stdout, MoveTo(1,0));
+        Self::move_cursor(stdout, Position { x: 0, y: 0 })?;
+        stdout.flush()?;
+        Ok(())
     }
+
+    pub fn move_cursor(stdout: &mut Stdout, pos:Position) -> Result<(), std::io::Error> {
+        queue!(stdout, MoveTo(pos.x,pos.y))?;
+        Ok(())
+    }
+
+    pub fn hide(stdout: &mut Stdout) -> Result<(), std::io::Error>{
+        queue!(stdout, Hide)?;
+        Ok(())
+    }
+
+    pub fn show(stdout: &mut Stdout) -> Result<(), std::io::Error>{
+        queue!(stdout, Show)?;
+        Ok(())
+    }
+
+    pub fn disp(stdout: &mut Stdout, text:&str) -> Result<(), std::io::Error> {
+        queue!(stdout, Print(text))?;
+        Ok(())
+    }
+
+    pub fn size() -> Result<(u16, u16), Error> {
+        let size = size()?;
+        Ok((size.0, size.1))
+    }
+
 }
